@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing Detector | URL Security Scanner</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            width: 100%;
+            max-width: 600px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent, rgba(102, 126, 234, 0.1), transparent);
+            animation: rotate 6s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.5em;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header .subtitle {
+            color: #7f8c8d;
+            font-size: 1.1em;
+            margin-bottom: 20px;
+        }
+
+        .shield-icon {
+            font-size: 4em;
+            color: #667eea;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 18px 60px 18px 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 50px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .scan-btn {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 50px;
+            padding: 12px 25px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .scan-btn:hover {
+            transform: translateY(-50%) scale(1.05);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .scan-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: translateY(-50%) scale(1);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result {
+            display: none;
+            margin-top: 30px;
+            padding: 25px;
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .result::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .result.safe {
+            background: linear-gradient(135deg, #d4edda, #c3e6cb);
+            border: 1px solid #c3e6cb;
+        }
+
+        .result.suspicious {
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            border: 1px solid #ffeaa7;
+        }
+
+        .result.malicious {
+            background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+            border: 1px solid #f5c6cb;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .result-icon {
+            font-size: 2em;
+            margin-right: 15px;
+        }
+
+        .result-icon.safe { color: #28a745; }
+        .result-icon.suspicious { color: #ffc107; }
+        .result-icon.malicious { color: #dc3545; }
+
+        .result-title {
+            font-size: 1.5em;
+            font-weight: 700;
+            color: #2c3e50;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-number {
+            font-size: 1.8em;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-number.malicious { color: #dc3545; }
+        .stat-number.suspicious { color: #ffc107; }
+        .stat-number.harmless { color: #28a745; }
+        .stat-number.undetected { color: #6c757d; }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .error {
+            background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .history-btn {
+            background: transparent;
+            border: 2px solid #667eea;
+            color: #667eea;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .history-btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .powered-by {
+            text-align: center;
+            margin-top: 30px;
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 30px 20px;
+                margin: 10px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <i class="fas fa-shield-alt shield-icon"></i>
+            <h1>Phishing Detector</h1>
+            <p class="subtitle">Advanced URL Security Scanner powered by VirusTotal</p>
+        </div>
+
+        <form id="urlForm">
+            <div class="input-group">
+                <input type="url" id="urlInput" placeholder="Enter URL to scan (e.g., https://example.com)" required>
+                <button type="submit" class="scan-btn" id="scanBtn">
+                    <i class="fas fa-search"></i> Scan URL
+                </button>
+            </div>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p><strong>Analyzing URL...</strong><br>This may take up to 3 minutes for new URLs</p>
+        </div>
+
+        <div class="result" id="result">
+            <div class="result-header">
+                <i class="result-icon" id="resultIcon"></i>
+                <div>
+                    <div class="result-title" id="resultTitle"></div>
+                    <small id="resultUrl"></small>
+                </div>
+            </div>
+            
+            <div class="stats-grid" id="statsGrid">
+                <!-- Stats will be populated dynamically -->
+            </div>
+        </div>
+
+        <div class="error" id="error">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="errorMessage"></span>
+        </div>
+
+        <button class="history-btn" onclick="showHistory()">
+            <i class="fas fa-history"></i> View Scan History
+        </button>
+
+        <div class="powered-by">
+            <i class="fas fa-shield-virus"></i> Powered by VirusTotal API
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('urlForm');
+        const urlInput = document.getElementById('urlInput');
+        const scanBtn = document.getElementById('scanBtn');
+        const loading = document.getElementById('loading');
+        const result = document.getElementById('result');
+        const error = document.getElementById('error');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const url = urlInput.value.trim();
+            if (!url) return;
+
+            // Reset UI
+            hideAllResults();
+            showLoading();
+            
+            try {
+                const response = await fetch('/check_url', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const data = await response.json();
+                
+                hideLoading();
+
+                if (data.success) {
+                    showResult(data.result);
+                } else {
+                    showError(data.error);
+                }
+            } catch (err) {
+                hideLoading();
+                showError('Network error. Please check your connection and try again.');
+            }
+        });
+
+        function showLoading() {
+            scanBtn.disabled = true;
+            scanBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning...';
+            loading.style.display = 'block';
+        }
+
+        function hideLoading() {
+            scanBtn.disabled = false;
+            scanBtn.innerHTML = '<i class="fas fa-search"></i> Scan URL';
+            loading.style.display = 'none';
+        }
+
+        function hideAllResults() {
+            result.style.display = 'none';
+            error.style.display = 'none';
+        }
+
+        function showResult(data) {
+            const resultIcon = document.getElementById('resultIcon');
+            const resultTitle = document.getElementById('resultTitle');
+            const resultUrl = document.getElementById('resultUrl');
+            const statsGrid = document.getElementById('statsGrid');
+
+            // Determine threat level and styling
+            let threatClass, iconClass, titleText;
+            
+            if (data.malicious > 0) {
+                threatClass = 'malicious';
+                iconClass = 'fas fa-exclamation-triangle malicious';
+                titleText = 'Malicious URL Detected!';
+            } else if (data.suspicious > 2) {
+                threatClass = 'suspicious';
+                iconClass = 'fas fa-exclamation-circle suspicious';
+                titleText = 'Suspicious URL';
+            } else if (data.suspicious > 0) {
+                threatClass = 'suspicious';
+                iconClass = 'fas fa-question-circle suspicious';
+                titleText = 'Potentially Suspicious';
+            } else {
+                threatClass = 'safe';
+                iconClass = 'fas fa-check-circle safe';
+                titleText = 'URL Appears Safe';
+            }
+
+            // Update result display
+            result.className = `result ${threatClass} fade-in`;
+            resultIcon.className = `result-icon ${iconClass}`;
+            resultTitle.textContent = titleText;
+            resultUrl.textContent = data.url;
+
+            // Create stats cards
+            statsGrid.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-number malicious">${data.malicious}</div>
+                    <div class="stat-label">Malicious</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number suspicious">${data.suspicious}</div>
+                    <div class="stat-label">Suspicious</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number harmless">${data.harmless}</div>
+                    <div class="stat-label">Clean</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number undetected">${data.undetected || 0}</div>
+                    <div class="stat-label">Undetected</div>
+                </div>
+            `;
+
+            result.style.display = 'block';
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            error.style.display = 'block';
+            error.classList.add('fade-in');
+        }
+
+        async function showHistory() {
+            try {
+                const response = await fetch('/history');
+                const data = await response.json();
+                
+                if (data.success && data.history.length > 0) {
+                    let historyHtml = 'Recent Scans:\n\n';
+                    data.history.slice(-5).forEach(item => {
+                        const date = new Date(item.timestamp).toLocaleString();
+                        historyHtml += `${item.url}\nThreat Level: ${item.result.threat_level || 'Unknown'}\nScanned: ${date}\n\n`;
+                    });
+                    alert(historyHtml);
+                } else {
+                    alert('No scan history available.');
+                }
+            } catch (err) {
+                alert('Unable to load history.');
+            }
+        }
+
+        // Auto-focus on input
+        urlInput.focus();
+
+        // Add some example URLs for demonstration
+        urlInput.addEventListener('focus', function() {
+            if (!this.value) {
+                this.placeholder = 'Try: https://google.com or paste any suspicious URL';
+            }
+        });
+    </script>
+</body>
+</html>
